@@ -1,74 +1,22 @@
 <?php
-// Establish MySQL connection
-$con = mysqli_connect("localhost", "root", "", "spt");
-
-// Check connection
-if (mysqli_connect_errno()) {
-    echo "Failed to connect to MySQL: " . mysqli_connect_error();
-    exit();
+declare(strict_types=1);
+require_once __DIR__ . '/includes/legacy_security.php';
+legacy_require_role('admin');
+$db=legacy_db();$message='';
+$originalEmail=trim((string)($_POST['original_email']??$_GET['email']??''));
+if(!filter_var($originalEmail,FILTER_VALIDATE_EMAIL)){http_response_code(400);exit('A valid teacher email is required.');}
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ legacy_require_csrf();
+ $name=trim((string)($_POST['name']??''));$subject=trim((string)($_POST['subject_code']??''));$subjectName=trim((string)($_POST['subject_name']??''));$phone=trim((string)($_POST['phno']??''));$email=filter_var(trim((string)($_POST['email']??'')),FILTER_VALIDATE_EMAIL);
+ if($name===''||$subject===''||$subjectName===''||!preg_match('/^[0-9+() -]{7,15}$/',$phone)||!$email){$message='Please correct the teacher details.';}
+ else{$update=$db->prepare('UPDATE teacher_login SET t_name=?,sub_id=?,sub_name=?,t_phno=?,t_email=? WHERE t_email=?');$update->bind_param('ssssss',$name,$subject,$subjectName,$phone,$email,$originalEmail);try{$update->execute();$message='Teacher details updated.';$originalEmail=$email;}catch(mysqli_sql_exception $error){$message='Could not update. Check whether the email is already used.';}$update->close();}
 }
-
-// Check if form is submitted
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    // Retrieve form data
-    $id = $_POST['id'];
-    $name = $_POST['name'];
-    $subject_code = $_POST['subject_code'];
-    $subject_name = $_POST['subject_name'];
-    $phno = $_POST['phno'];
-    $email = $_POST['email'];
-
-    // Update query
-    $update_query = "UPDATE teacher_login SET t_name='$name', sub_id='$subject_code', sub_name='$subject_name', t_phno='$phno', t_email='$email' WHERE id='$id'";
-
-    // Execute the update query
-    if (mysqli_query($con, $update_query)) {
-        echo "Record updated successfully";
-    } else {
-        echo "Error updating record: " . mysqli_error($con);
-    }
-}
-
-// Fetch teacher details based on ID
-$id = $_GET['id'];
-$select_query = "SELECT * FROM teacher_login WHERE id='$id'";
-$result = mysqli_query($con, $select_query);
-$row = mysqli_fetch_assoc($result);
+$stmt=$db->prepare('SELECT t_name,sub_id,sub_name,t_phno,t_email FROM teacher_login WHERE t_email=? LIMIT 1');$stmt->bind_param('s',$originalEmail);$stmt->execute();$teacher=$stmt->get_result()->fetch_assoc();$stmt->close();$db->close();
+if(!$teacher){http_response_code(404);exit('Teacher not found.');}
 ?>
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Teacher Details</title>
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="layout.css">
-</head>
-<body>
-<div class="banner_image">
-<div class="container" style="background-color: white; padding:1cm; border-radius: 5px;">
-    <h2>Edit Teacher Details</h2>
-    <form method="post" action="<?php echo htmlspecialchars($_SERVER["PHP_SELF"]); ?>">
-        <input type="hidden" name="id" value="<?php echo $row['id']; ?>">
-        <label for="name">Name:</label><br>
-        <input type="text" id="name" name="name" value="<?php echo $row['t_name']; ?>"><br>
-        <label for="subject_code">Subject Code:</label><br>
-        <input type="text" id="subject_code" name="subject_code" value="<?php echo $row['sub_id']; ?>"><br>
-        <label for="subject_name">Subject Name:</label><br>
-        <input type="text" id="subject_name" name="subject_name" value="<?php echo $row['sub_name']; ?>"><br>
-        <label for="phno">Phone Number:</label><br>
-        <input type="text" id="phno" name="phno" value="<?php echo $row['t_phno']; ?>"><br>
-        <label for="email">Email:</label><br>
-        <input type="email" id="email" name="email" value="<?php echo $row['t_email']; ?>"><br><br>
-        <input type="submit" value="Submit">
-    </form>
-</div>
-</div>
-</body>
-</html>
-
-<?php
-// Close MySQL connection
-mysqli_close($con);
-?>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Edit Teacher | SmartTrack</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="layout.css"></head><body><div class="banner_image"><div class="container" style="background:white;padding:1cm;border-radius:5px"><h2>Edit Teacher Details</h2><?php if($message!==''): ?><p role="status"><?=legacy_escape($message)?></p><?php endif; ?><form method="post"><input type="hidden" name="_csrf" value="<?=legacy_escape(legacy_csrf_token())?>"><input type="hidden" name="original_email" value="<?=legacy_escape($originalEmail)?>">
+<label>Name</label><input name="name" value="<?=legacy_escape($teacher['t_name'])?>" required>
+<label>Subject Code</label><input name="subject_code" value="<?=legacy_escape($teacher['sub_id'])?>" required>
+<label>Subject Name</label><input name="subject_name" value="<?=legacy_escape($teacher['sub_name'])?>" required>
+<label>Phone</label><input name="phno" value="<?=legacy_escape((string)$teacher['t_phno'])?>" maxlength="15" required>
+<label>Email</label><input type="email" name="email" value="<?=legacy_escape($teacher['t_email'])?>" required><button type="submit">Save changes</button></form><p><a href="teach_details.php">Back to teachers</a></p></div></div></body></html>
