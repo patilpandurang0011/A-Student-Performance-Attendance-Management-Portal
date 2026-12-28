@@ -8,9 +8,9 @@ legacy_require_csrf();
 $email = filter_var(trim((string)($_POST['email'] ?? '')), FILTER_VALIDATE_EMAIL);
 $subject = trim((string)($_POST['subject'] ?? ''));
 $message = trim((string)($_POST['message'] ?? ''));
-if (!$email || strlen($email) > 255 || $subject === '' || strlen($subject) > 10 || $message === '' || strlen($message) > 10000) {
+if (!$email || strlen($email) > 255 || $subject === '' || strlen($subject) > 180 || $message === '' || strlen($message) > 10000) {
     http_response_code(422);
-    exit('Please provide a valid email, a subject of up to 10 characters and a message of up to 10,000 characters.');
+    exit('Please provide a valid email, a subject of up to 180 characters and a message of up to 10,000 characters.');
 }
 try {
     $db = legacy_db();
