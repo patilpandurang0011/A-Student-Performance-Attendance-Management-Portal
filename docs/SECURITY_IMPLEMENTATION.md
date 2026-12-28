@@ -20,7 +20,8 @@ These scripts affect the old spt database, not the new SmartTrack 2.0 target sch
 3. Resolve duplicate student IDs using institution-approved records. Do not guess which record is correct.
 4. Apply 002_legacy_phone_numbers_to_varchar.sql so phone numbers are stored as text.
 5. Apply 003_unique_legacy_student_id.sql only after the duplicate check returns no rows.
-6. Test login, attendance entry, marks entry and student reports against the restored test database.
+6. Apply 004_expand_contact_subject.sql to support normal contact subject lengths.
+7. Test login, attendance entry, marks entry, contact form and student reports against the restored test database.
 
 Do not run these scripts against the only copy of the database.
 
