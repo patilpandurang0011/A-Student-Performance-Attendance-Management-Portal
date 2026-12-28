@@ -108,7 +108,8 @@ function legacy_login(string $role, string $email, string $password): bool
 
     $stored = (string) $row['stored_password'];
     $validHash = password_verify($password, $stored);
-    $legacyPlaintext = !$validHash && !str_starts_with($stored, '$')
+    $storedInfo = password_get_info($stored);
+    $legacyPlaintext = !$validHash && ($storedInfo['algo'] ?? null) === null
         && hash_equals($stored, $password);
 
     if (!$validHash && !$legacyPlaintext) {
