@@ -53,6 +53,7 @@
 		
 
 		<form class="form" action="submit_form.php" method="post">
+    <input type="hidden" name="_csrf" value="<?php require_once __DIR__ . '/includes/legacy_security.php'; legacy_start_session(); echo legacy_escape(legacy_csrf_token()); ?>">
     <div class="form_input" style="margin-bottom: 15px;">
         <input type="text" name="email" placeholder="Email" required style="width: 250px; padding: 12px 20px; border: 1px solid #ccc;">
     </div>
