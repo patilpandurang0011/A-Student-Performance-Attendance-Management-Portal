@@ -1,6 +1,7 @@
 name: PHP and database checks
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, smarttrack-2-0-foundation]
   pull_request:
