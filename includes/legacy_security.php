@@ -47,6 +47,7 @@ function legacy_escape(?string $value): string
 
 function legacy_csrf_token(): string
 {
+    legacy_start_session();
     if (empty($_SESSION['_legacy_csrf'])) {
         $_SESSION['_legacy_csrf'] = bin2hex(random_bytes(32));
     }
@@ -55,6 +56,7 @@ function legacy_csrf_token(): string
 
 function legacy_require_csrf(): void
 {
+    legacy_start_session();
     $provided = $_POST['_csrf'] ?? null;
     $known = $_SESSION['_legacy_csrf'] ?? '';
     if (!is_string($provided) || !is_string($known) || $known === '' || !hash_equals($known, $provided)) {
