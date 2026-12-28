@@ -1,101 +1,14 @@
-<html>
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Portal</title>
-    <link rel="stylesheet" href="admin_chart.css">
-    <link rel="stylesheet" href="navigation.css">
-</head>
-<body>
-    <div class="main_container" id="home">
-
-    <div class="navbar">
-        <div class="logo">
-            <a href="home.php">SmartTrack</a>
-        </div>
-            <div class="navbar_items">
-              <ul>
-                <li><a href="home.php">LOGOUT</a></li>
-                <li><a href="home.php">CONTACT US</a></li>
-                <li><a href="admin_login.php">ADMIN</a></li>
-                <li><a href="home.php">HOME</a></li>
-              </ul>
-            </div>
-    </div> 
-    <div class="banner_image">
-        <div class="form-box">
-          <div class="button-box">
-                <div>
-                <h2><center>Teacher Details</center></h2></div>
-                </div>
 <?php
-
-# Init the MySQL Connection
-$con = mysqli_connect("localhost", "root", "", "spt");
-if ($con) {
-    echo "";
-} else {
-    echo "Connection Error...";
-}
-
-# Prepare the SELECT Query
-$selectSQL = "SELECT * FROM `teacher_login`";
-# Execute the SELECT Query
-if (!($selectRes = mysqli_query($con, $selectSQL))) {
-    echo " ";
-} else {
+declare(strict_types=1);
+require_once __DIR__ . '/includes/legacy_security.php';
+legacy_require_role('admin');
+$db = legacy_db();
+$result = $db->query('SELECT t_name, sub_id, sub_name, t_phno, t_email FROM teacher_login ORDER BY t_name');
+$teachers = $result->fetch_all(MYSQLI_ASSOC);
+$db->close();
 ?>
-<style>
-table {
-  border-collapse: collapse;
-  width: 100%;
-  
-}
-
-th, td {
-  text-align: left;
-  padding: 8px;
-}
-
-tr:nth-child(even){background-color: #f2f2f2}
-
-th {
-  background-color: #04AA6D;
-  color: white;
-}
-</style>
- <!--    <h2>Teacher Details</h2> -->
-    <table border="2">
-        <thead>
-            <tr>
-                <th>Name</th>
-                <th>Subject Code</th>
-                <th>Subject Name</th>
-                <th>Phone No.</th>
-                <th>Email</th>
-                <th>Action</th> <!-- New column for Action -->
-            </tr>
-        </thead>
-        <tbody>
-            <?php
-            if (mysqli_num_rows($selectRes) == 0) {
-                echo '<tr><td colspan="5">No Rows Returned</td></tr>';
-            } else {
-                while ($row = mysqli_fetch_assoc($selectRes)) {
-                    echo "<tr><td>{$row['t_name']}</td><td>{$row['sub_id']}</td><td>{$row['sub_name']}</td>
-                    <td>{$row['t_phno']}</td><td>{$row['t_email']}</td>
-                    <td><a href='edit_teacher.php'>Edit</a></td></tr>\n"; 
-                }
-            }
-            ?>
-        </tbody>
-    </table>
-<?php
-}
-
-?>
-</div>
-</div>
-</body>
-</html>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Teacher Details | SmartTrack</title><link rel="stylesheet" href="admin_chart.css"><link rel="stylesheet" href="navigation.css"><style>table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px}tr:nth-child(even){background:#f2f2f2}th{background:#04AA6D;color:white}</style></head>
+<body><div class="main_container" id="home"><div class="navbar"><div class="logo"><a href="home.php">SmartTrack</a></div><div class="navbar_items"><ul><li><a href="admin_portal.php">Portal</a></li><li><a href="logout.php">Logout</a></li></ul></div></div>
+<div class="banner_image"><div class="form-box"><h2>Teacher Details</h2><table border="1"><thead><tr><th>Name</th><th>Subject Code</th><th>Subject Name</th><th>Phone</th><th>Email</th><th>Action</th></tr></thead><tbody>
+<?php if (!$teachers): ?><tr><td colspan="6">No teacher records found.</td></tr><?php else: foreach ($teachers as $teacher): ?><tr><td><?= legacy_escape($teacher['t_name']) ?></td><td><?= legacy_escape($teacher['sub_id']) ?></td><td><?= legacy_escape($teacher['sub_name']) ?></td><td><?= legacy_escape((string)$teacher['t_phno']) ?></td><td><?= legacy_escape($teacher['t_email']) ?></td><td><a href="edit_teacher.php?email=<?= rawurlencode($teacher['t_email']) ?>">Edit</a></td></tr><?php endforeach; endif; ?>
+</tbody></table></div></div></div></body></html>
