@@ -18,10 +18,12 @@ These scripts affect the old spt database, not the new SmartTrack 2.0 target sch
 2. Run a duplicate check before migration 003:
    SELECT stud_id, COUNT(*) AS occurrences FROM student_login GROUP BY stud_id HAVING COUNT(*) > 1;
 3. Resolve duplicate student IDs using institution-approved records. Do not guess which record is correct.
-4. Apply 002_legacy_phone_numbers_to_varchar.sql so phone numbers are stored as text.
+4. Apply 002_legacy_phone_numbers_to_varchar.sql to the selected restored test database.
 5. Apply 003_unique_legacy_student_id.sql only after the duplicate check returns no rows.
 6. Apply 004_expand_contact_subject.sql to support normal contact subject lengths.
 7. Test login, attendance entry, marks entry, contact form and student reports against the restored test database.
+
+The legacy migration files do not select a database internally. Select the restored test database explicitly when running each script, for example: mysql -u root -p spt_phase1_test < database/migrations/002_legacy_phone_numbers_to_varchar.sql. Never run the test command against the live spt database.
 
 Do not run these scripts against the only copy of the database.
 
