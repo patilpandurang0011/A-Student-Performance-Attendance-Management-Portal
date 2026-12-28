@@ -1,101 +1,59 @@
-<html>
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teacher Portal</title>
-    <link rel="stylesheet" href="design.css">
-     <link rel="stylesheet" href="navigation.css">
-</head>
-<body>
-	<div class="main_container" id="home">
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/includes/legacy_security.php';
+$teacherEmail = legacy_require_role('teacher');
+$message = '';
+$months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
-	<div class="navbar">
-	    <div class="logo">
-			<a href="home.php">SmartTrack</a>
-		</div>
-		    <div class="navbar_items">
-			  <ul>
-				<li><a href="home.php">LOGOUT</a></li>
-			    <li><a href="home.php">CONTACT US</a></li>
-			    <li><a href="teach_login.php">TEACHER</a></li>
-			    <li><a href="home.php">HOME</a></li>
-			  </ul>
-		    </div>
-	</div> 
-<div class="banner_image">
-        <div class="form-box">
-        	<div class="button-box">
-                <div>
-                <h2><center>Update Attendance</center></h2></div>
-                </div>
-	<form method="POST">
-		<input type="text" name="stud_id" id="stud_name" class="input-field" placeholder="Enter Student ID" required>
-		<input type="text" name="sub_id" id="stud_name" class="input-field" placeholder="Enter Subject ID" required>
-		<div>
-			<select id="month" name="month" class="input-field" required>
-				<option value="Select a Month" selected>Select a Month</option>
-				<option value="January">January</option>
-				<option value="February">February</option>
-				<option value="March">March</option>
-				<option value="April">April</option>
-				<option value="May">May</option>
-				<option value="June">June</option>
-				<option value="July">July</option>
-				<option value="August">August</option>
-				<option value="September">September</option>
-				<option value="October">October</option>
-				<option value="November">November</option>
-				<option value="December">December</option>
-            </select>
-		</div>
-		<input type="number" name="total" id="total"class="input-field" placeholder="Enter Total Attendance" required>
-		<input type="number" name="attendance" id="attendance"class="input-field" placeholder="Enter Attendance" required>
-		<div>
-        <button type="submit" name="submit" value="Submit" class="submit-btn"> Submit </button>
-        </div>
-	</form>
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    legacy_require_csrf();
+    $studentId = filter_var($_POST['stud_id'] ?? null, FILTER_VALIDATE_INT);
+    $subjectId = trim((string) ($_POST['sub_id'] ?? ''));
+    $month = (string) ($_POST['month'] ?? '');
+    $total = filter_var($_POST['total'] ?? null, FILTER_VALIDATE_INT);
+    $attended = filter_var($_POST['attendance'] ?? null, FILTER_VALIDATE_INT);
 
+    if (!$studentId || $subjectId === '' || !in_array($month, $months, true)
+        || $total === false || $attended === false || $total < 0 || $attended < 0 || $attended > $total) {
+        $message = 'Please enter valid attendance values. Attendance cannot exceed total classes.';
+    } else {
+        $db = legacy_db();
+        $assignment = $db->prepare('SELECT 1 FROM teacher_login WHERE t_email = ? AND sub_id = ? LIMIT 1');
+        $assignment->bind_param('ss', $teacherEmail, $subjectId);
+        $assignment->execute();
+        $allowed = $assignment->get_result()->num_rows === 1;
+        $assignment->close();
 
-	<!-- Create/Insert data into db  -->
-	<?php
-	                 
-	$host = 'localhost';  
-	$username = 'root';  
-	$password = '';
-	$dbname='spt';
-	$conn=mysqli_connect ($host , $username , $password) or die("unable to connect to host");  
-	mysqli_select_db ($conn,"spt") or die("unable to connect to database");
+        $student = $db->prepare('SELECT 1 FROM student_login WHERE stud_id = ? LIMIT 1');
+        $student->bind_param('i', $studentId);
+        $student->execute();
+        $studentExists = $student->get_result()->num_rows === 1;
+        $student->close();
 
-	if (isset($_POST['submit'])) {
-		$stud_id = $_POST['stud_id'];
-		$sub_id = $_POST['sub_id'];
-		$month = $_POST['month'];
-		$total = $_POST['total'];
-		$attendance = $_POST['attendance'];
-		
-
-		//checking before inserting is it exist in db or not
-		$sql = "SELECT * FROM `attendance` WHERE stud_id='$stud_id' AND sub_id='$sub_id' AND month='$month'";
-		$result = $conn->query($sql);
-
-		//if these not exist then create
-		if ($result->num_rows == 0) {
-			// output data of each row
-
-			$sql = "INSERT INTO attendance (stud_id, sub_id, month, total, attendance)VALUES ('$stud_id', '$sub_id', '$month', '$total', '$attendance')";
-			if ($conn->query($sql) === TRUE)
-				echo "<script>alert('submitted successfully')</script>";
-			else
-				echo "<script>alert('not submitted')</script>";
-		} else {
-			echo "<script>alert('Already updated')</script>";
-		}
-	}
-	?>
-
-</div>
-</div>
-</body>
-
-</html>
+        if (!$allowed || !$studentExists) {
+            http_response_code(403);
+            $message = 'You are not assigned to this subject or the student does not exist.';
+        } else {
+            $insert = $db->prepare('INSERT INTO attendance (stud_id, sub_id, month, total, attendance) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE total = VALUES(total), attendance = VALUES(attendance)');
+            $insert->bind_param('issii', $studentId, $subjectId, $month, $total, $attended);
+            $insert->execute();
+            $insert->close();
+            $message = 'Attendance saved successfully.';
+        }
+        $db->close();
+    }
+}
+?>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Update Attendance | SmartTrack</title><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="navigation.css"></head>
+<body><div class="main_container" id="home"><div class="navbar"><div class="logo"><a href="home.php">SmartTrack</a></div><div class="navbar_items"><ul><li><a href="teach_portal.php">Portal</a></li><li><a href="logout.php">Logout</a></li></ul></div></div>
+<div class="banner_image"><div class="form-box"><h2>Update Attendance</h2>
+<?php if ($message !== ''): ?><p role="status"><?= legacy_escape($message) ?></p><?php endif; ?>
+<form method="post">
+<input type="hidden" name="_csrf" value="<?= legacy_escape(legacy_csrf_token()) ?>">
+<input type="number" min="1" name="stud_id" class="input-field" placeholder="Student ID" required>
+<input type="text" name="sub_id" class="input-field" placeholder="Assigned Subject ID" required>
+<select name="month" class="input-field" required><option value="">Select month</option><?php foreach ($months as $month): ?><option value="<?= legacy_escape($month) ?>"><?= legacy_escape($month) ?></option><?php endforeach; ?></select>
+<input type="number" min="0" name="total" class="input-field" placeholder="Total classes" required>
+<input type="number" min="0" name="attendance" class="input-field" placeholder="Classes attended" required>
+<button type="submit" class="submit-btn">Save Attendance</button>
+</form></div></div></div></body></html>
