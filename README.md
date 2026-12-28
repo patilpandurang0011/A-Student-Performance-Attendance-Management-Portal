@@ -47,8 +47,9 @@ Do not deploy with the local root/empty-password fallback. Use a dedicated datab
 - database/migrations/001_smarttrack_v2_schema.sql creates the new normalized schema in a separate empty database.
 - database/migrations/002_legacy_phone_numbers_to_varchar.sql changes phone fields in the old spt database.
 - database/migrations/003_unique_legacy_student_id.sql adds a unique constraint to old student IDs after duplicate cleanup.
+- database/migrations/004_expand_contact_subject.sql expands the legacy contact subject field.
 
-Migrations 002 and 003 affect the legacy database. Back up and verify restoration first, check for duplicate student IDs, and test them against a restored copy before production.
+Migrations 002, 003 and 004 affect the legacy database. Back up and verify restoration first, check for duplicate student IDs, and test them against a restored copy before production.
 
 ## Documentation
 - docs/SMARTTRACK_2.0_SRS.md
