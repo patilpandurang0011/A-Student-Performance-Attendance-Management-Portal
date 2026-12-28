@@ -1,0 +1,50 @@
+name: PHP and database checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, smarttrack-2-0-foundation]
+  pull_request:
+    branches: [main]
+
+jobs:
+  php-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, pdo_mysql
+          coverage: none
+      - name: Lint PHP files
+        run: |
+          set -e
+          while IFS= read -r -d '' file; do
+            php -l "$file"
+          done < <(find . -path './.git' -prune -o -path './vendor' -prune -o -name '*.php' -print0)
+
+  mysql-schema-smoke-test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: test-root-password
+          MYSQL_DATABASE: smarttrack_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest-root-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply SmartTrack 2.0 schema to disposable database
+        run: mysql -h 127.0.0.1 -uroot -ptest-root-password smarttrack_ci < database/migrations/001_smarttrack_v2_schema.sql
+      - name: Verify expected tables
+        run: |
+          count=$(mysql -N -h 127.0.0.1 -uroot -ptest-root-password smarttrack_ci -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='smarttrack_ci'")
+          test "$count" -ge 20

@@ -1,97 +1,59 @@
-<html>
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teacher Portal</title>
-    <link rel="stylesheet" href="design.css">
-    <link rel="stylesheet" href="navigation.css">
-</head>
-<body>
-	<div class="main_container" id="home">
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/includes/legacy_security.php';
+$teacherEmail = legacy_require_role('teacher');
+$message = '';
+$months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
-	<div class="navbar">
-	    <div class="logo">
-			<a href="home.php">SmartTrack</a>
-		</div>
-		    <div class="navbar_items">
-			  <ul>
-				<li><a href="home.php">LOGOUT</a></li>
-			    <li><a href="home.php">CONTACT US</a></li>
-			    <li><a href="teach_login.php">TEACHER</a></li>
-			    <li><a href="home.php">HOME</a></li>
-			  </ul>
-		    </div>
-	</div> 
-<div class="banner_image">
-        <div class="form-box">
-        	<div class="button-box">
-                <div>
-                <h2><center>Update Marks</center></h2></div>
-                </div>
-	<form method="POST">
-		<input type="text" name="stud_id" id="stud_name" class="input-field" placeholder="Enter Student ID" required>
-		<input type="text" name="sub_id" id="stud_name" class="input-field" placeholder="Enter Subject ID" required>
-		<div>
-			<select id="month" name="month" class="input-field" required>
-				<option value="Select a Month" selected>Select a Month</option>
-				<option value="January">January</option>
-				<option value="February">February</option>
-				<option value="March">March</option>
-				<option value="April">April</option>
-				<option value="May">May</option>
-				<option value="June">June</option>
-				<option value="July">July</option>
-				<option value="August">August</option>
-				<option value="September">September</option>
-				<option value="October">October</option>
-				<option value="November">November</option>
-				<option value="December">December</option>
-            </select>
-		</div>
-		<input type="number" name="total" id="total" class="input-field" placeholder="Enter Total Marks" required>
-		<input type="number" name="marks" id="marks" class="input-field" placeholder="Enter Marks" required>
-		<div>
-        <button type="submit" name="submit" value="Submit" class="submit-btn"> Submit </button>
-        </div>
-	</form>
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    legacy_require_csrf();
+    $studentId = filter_var($_POST['stud_id'] ?? null, FILTER_VALIDATE_INT);
+    $subjectId = trim((string) ($_POST['sub_id'] ?? ''));
+    $month = (string) ($_POST['month'] ?? '');
+    $total = filter_var($_POST['total'] ?? null, FILTER_VALIDATE_INT);
+    $marks = filter_var($_POST['marks'] ?? null, FILTER_VALIDATE_INT);
 
+    if (!$studentId || $subjectId === '' || !in_array($month, $months, true)
+        || $total === false || $marks === false || $total <= 0 || $marks < 0 || $marks > $total) {
+        $message = 'Enter valid marks. Obtained marks must be between zero and maximum marks.';
+    } else {
+        $db = legacy_db();
+        $assignment = $db->prepare('SELECT 1 FROM teacher_login WHERE t_email = ? AND sub_id = ? LIMIT 1');
+        $assignment->bind_param('ss', $teacherEmail, $subjectId);
+        $assignment->execute();
+        $allowed = $assignment->get_result()->num_rows === 1;
+        $assignment->close();
 
-	<!-- Create/Insert data into db  -->
-	<?php
-	$host = 'localhost';  
-	$username = 'root';  
-	$password = '';
-	$dbname='spt';
-	$conn=mysqli_connect ($host , $username , $password) or die("unable to connect to host");  
-	mysqli_select_db ($conn,"spt") or die("unable to connect to database");
-	if (isset($_POST['submit'])) {
-		$stud_id = $_POST['stud_id'];
-		$sub_id = $_POST['sub_id'];
-		$month = $_POST['month'];
-		$total = $_POST['total'];
-		$marks = $_POST['marks'];
+        $student = $db->prepare('SELECT 1 FROM student_login WHERE stud_id = ? LIMIT 1');
+        $student->bind_param('i', $studentId);
+        $student->execute();
+        $studentExists = $student->get_result()->num_rows === 1;
+        $student->close();
 
-		//checking before inserting is it exist in db or not
-		$sql = "SELECT * FROM `result` WHERE stud_id='$stud_id' AND sub_id='$sub_id' AND month='$month'";
-		$result = $conn->query($sql);
-
-		//if these not exist then create
-		if ($result->num_rows ==0) {
-			// output data of each row
-
-			$sql = "INSERT INTO result (stud_id, sub_id, month, total, marks)VALUES ('$stud_id', '$sub_id', '$month', '$total', '$marks')";
-			if ($conn->query($sql) === TRUE)
-				echo "<script>alert('submitted successfully')</script>";
-			else
-				echo "<script>alert('not submitted')</script>";
-		} else {
-			echo "<script>alert('Already updated')</script>";
-		}
-	}
-	?>
-
-
-</body>
-
-</html>
+        if (!$allowed || !$studentExists) {
+            http_response_code(403);
+            $message = 'You are not assigned to this subject or the student does not exist.';
+        } else {
+            $insert = $db->prepare('INSERT INTO result (stud_id, sub_id, month, total, marks) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE total = VALUES(total), marks = VALUES(marks)');
+            $insert->bind_param('issii', $studentId, $subjectId, $month, $total, $marks);
+            $insert->execute();
+            $insert->close();
+            $message = 'Marks saved successfully.';
+        }
+        $db->close();
+    }
+}
+?>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Update Marks | SmartTrack</title><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="navigation.css"></head>
+<body><div class="main_container" id="home"><div class="navbar"><div class="logo"><a href="home.php">SmartTrack</a></div><div class="navbar_items"><ul><li><a href="teach_portal.php">Portal</a></li><li><a href="logout.php">Logout</a></li></ul></div></div>
+<div class="banner_image"><div class="form-box"><h2>Update Marks</h2>
+<?php if ($message !== ''): ?><p role="status"><?= legacy_escape($message) ?></p><?php endif; ?>
+<form method="post">
+<input type="hidden" name="_csrf" value="<?= legacy_escape(legacy_csrf_token()) ?>">
+<input type="number" min="1" name="stud_id" class="input-field" placeholder="Student ID" required>
+<input type="text" name="sub_id" class="input-field" placeholder="Assigned Subject ID" required>
+<select name="month" class="input-field" required><option value="">Select month</option><?php foreach ($months as $month): ?><option value="<?= legacy_escape($month) ?>"><?= legacy_escape($month) ?></option><?php endforeach; ?></select>
+<input type="number" min="1" name="total" class="input-field" placeholder="Maximum marks" required>
+<input type="number" min="0" name="marks" class="input-field" placeholder="Marks obtained" required>
+<button type="submit" class="submit-btn">Save Marks</button>
+</form></div></div></div></body></html>
